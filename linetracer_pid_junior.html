@@ -1,0 +1,1117 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Module 04 — LineTracer: PID Junior</title>
+<style>
+  :root {
+    --bg: #0f172a;
+    --panel: #1e293b;
+    --panel-alt: #0b1220;
+    --border: #334155;
+    --text: #f8fafc;
+    --muted: #94a3b8;
+    --accent: #38bdf8;
+    --accent-dark: #0284c7;
+    --track-bg: #e2e8f0;
+    --line-color: #0f172a;
+    --good: #22c55e;
+    --warn: #f59e0b;
+    --bad: #ef4444;
+    --teacher: #a855f7;
+  }
+  body.light {
+    --bg: #f1f5f9;
+    --panel: #ffffff;
+    --panel-alt: #f8fafc;
+    --border: #cbd5e1;
+    --text: #0f172a;
+    --muted: #475569;
+    --accent: #0284c7;
+    --accent-dark: #0369a1;
+    --track-bg: #ffffff;
+    --line-color: #1e293b;
+    --teacher: #7e22ce;
+  }
+  * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    display: flex;
+    flex-direction: column;
+    min-height: 100vh;
+  }
+  header {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+    padding: 12px 20px;
+    background: var(--panel);
+    border-bottom: 1px solid var(--border);
+  }
+  header h1 { margin: 0; font-size: 1.1rem; }
+  header span.mod { color: var(--accent); font-weight: 700; }
+  .header-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  button, select {
+    background: var(--accent);
+    color: #0f172a;
+    border: none;
+    padding: 7px 13px;
+    border-radius: 6px;
+    font-weight: 700;
+    font-size: 0.85rem;
+    cursor: pointer;
+  }
+  button.secondary, select {
+    background: var(--panel-alt);
+    color: var(--text);
+    border: 1px solid var(--border);
+  }
+  button.teacher-btn {
+    background: var(--teacher);
+    color: #ffffff;
+  }
+  button:disabled { opacity: 0.45; cursor: not-allowed; }
+
+  /* Teacher Drawer */
+  .teacher-bar {
+    display: none;
+    background: var(--panel-alt);
+    border-bottom: 2px solid var(--teacher);
+    padding: 14px 20px;
+  }
+  .teacher-bar.open { display: block; }
+  .teacher-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+    gap: 14px;
+    margin-top: 10px;
+  }
+  .teacher-card {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 10px 12px;
+  }
+  .teacher-card label {
+    display: block;
+    font-size: 0.78rem;
+    font-weight: 700;
+    color: var(--teacher);
+    margin-bottom: 6px;
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+  }
+  .teacher-card select, .teacher-card input {
+    width: 100%;
+    padding: 6px 8px;
+    border-radius: 6px;
+    background: var(--panel-alt);
+    color: var(--text);
+    border: 1px solid var(--border);
+  }
+  .teacher-note {
+    font-size: 0.75rem;
+    color: var(--muted);
+    margin-top: 5px;
+  }
+
+  /* Main Layout */
+  main {
+    display: grid;
+    grid-template-columns: 1fr 350px;
+    gap: 16px;
+    padding: 16px;
+    flex: 1;
+  }
+  @media (max-width: 960px) { main { grid-template-columns: 1fr; } }
+
+  .left-col {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+  }
+  .card {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 14px;
+  }
+  canvas {
+    width: 100%;
+    height: 430px;
+    background: var(--track-bg);
+    border-radius: 8px;
+    display: block;
+  }
+  .telemetry {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 10px;
+    margin-top: 10px;
+    font-size: 0.84rem;
+    color: var(--muted);
+  }
+  .telemetry strong { color: var(--text); }
+
+  /* Tabs below canvas: Code Viewer & Rubric Checkpoints */
+  .tabs {
+    display: flex;
+    gap: 8px;
+    border-bottom: 1px solid var(--border);
+    padding-bottom: 10px;
+    margin-bottom: 12px;
+  }
+  .tab-btn {
+    background: var(--panel-alt);
+    color: var(--muted);
+    border: 1px solid var(--border);
+  }
+  .tab-btn.active {
+    background: var(--accent);
+    color: #0f172a;
+    border-color: var(--accent);
+  }
+  .tab-pane { display: none; }
+  .tab-pane.active { display: block; }
+
+  .code-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 8px;
+    gap: 10px;
+  }
+  pre {
+    margin: 0;
+    background: var(--panel-alt);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 12px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 0.8rem;
+    line-height: 1.45;
+    overflow-x: auto;
+    color: var(--text);
+  }
+
+  /* Rubric Checkpoints */
+  .rubric-list {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .rubric-item {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    background: var(--panel-alt);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 10px 12px;
+  }
+  .rubric-item.done { border-color: var(--good); }
+  .badge {
+    font-size: 0.72rem;
+    font-weight: 700;
+    padding: 3px 7px;
+    border-radius: 4px;
+    background: var(--border);
+    color: var(--text);
+    white-space: nowrap;
+  }
+  .rubric-item.done .badge {
+    background: var(--good);
+    color: #052e16;
+  }
+  .rubric-info h4 { margin: 0 0 3px 0; font-size: 0.88rem; }
+  .rubric-info p { margin: 0; font-size: 0.78rem; color: var(--muted); line-height: 1.35; }
+  .evidence-box {
+    margin-top: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  textarea {
+    width: 100%;
+    min-height: 64px;
+    background: var(--panel-alt);
+    color: var(--text);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 8px 10px;
+    font-size: 0.82rem;
+    resize: vertical;
+  }
+
+  /* Right Controls Column */
+  .controls {
+    display: flex;
+    flex-direction: column;
+    gap: 13px;
+  }
+  .control-group {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    padding-bottom: 11px;
+    border-bottom: 1px solid var(--border);
+  }
+  .control-group:last-child { border-bottom: none; padding-bottom: 0; }
+  .label-row {
+    display: flex;
+    justify-content: space-between;
+    font-size: 0.88rem;
+    font-weight: 600;
+  }
+  .val { color: var(--accent); font-family: monospace; }
+  .hint { font-size: 0.76rem; color: var(--muted); line-height: 1.35; }
+  input[type="range"] { width: 100%; accent-color: var(--accent); }
+  .sensor-leds {
+    display: flex;
+    justify-content: space-around;
+    background: var(--panel-alt);
+    padding: 9px;
+    border-radius: 8px;
+    border: 1px solid var(--border);
+  }
+  .led-box { text-align: center; font-size: 0.74rem; }
+  .led {
+    width: 16px;
+    height: 16px;
+    border-radius: 50%;
+    margin: 0 auto 4px;
+    background: #475569;
+    border: 2px solid var(--border);
+  }
+  .led.active { background: var(--bad); box-shadow: 0 0 8px var(--bad); }
+  .mode-pill {
+    display: inline-block;
+    font-size: 0.74rem;
+    padding: 2px 8px;
+    border-radius: 999px;
+    background: rgba(168, 85, 247, 0.18);
+    color: var(--teacher);
+    border: 1px solid var(--teacher);
+    font-weight: 700;
+  }
+  .ref-link {
+    font-size: 0.78rem;
+    color: var(--accent);
+    text-decoration: none;
+  }
+  .ref-link:hover { text-decoration: underline; }
+</style>
+</head>
+<body>
+
+<header>
+  <div>
+    <h1><span class="mod">Module 04</span> // LineTracer: PID Junior</h1>
+  </div>
+  <div class="header-actions">
+    <span class="mode-pill" id="activeRulesBadge">P-Control | Slow-Down Stop</span>
+    <select id="trackSelect" aria-label="Track difficulty">
+      <option value="oval">Track 1: Smooth Oval</option>
+      <option value="s_curve">Track 2: S-Bend Chicane</option>
+      <option value="hairpin">Track 3: Tight Hairpin</option>
+    </select>
+    <button id="toggleRun">Pause</button>
+    <button id="resetBtn" class="secondary">Reset Bot</button>
+    <button id="teacherToggleBtn" class="teacher-btn">Teacher Settings</button>
+    <button id="themeBtn" class="secondary">Light / Dark</button>
+  </div>
+</header>
+
+<!-- Teacher Classroom Settings Drawer -->
+<section class="teacher-bar" id="teacherDrawer" aria-label="Teacher Classroom Settings">
+  <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+    <div>
+      <strong style="color:var(--teacher);">Teacher Classroom Settings</strong>
+      <span style="font-size:0.8rem; color:var(--muted); margin-left:8px;">Configure lesson constraints, recovery behavior, and target benchmarks for students.</span>
+    </div>
+    <button id="closeTeacherBtn" class="secondary">Done &amp; Hide</button>
+  </div>
+  <div class="teacher-grid">
+    <div class="teacher-card">
+      <label for="controlModeSelect">1. Control Loop Complexity</label>
+      <select id="controlModeSelect">
+        <option value="P">Proportional Only (Kp)</option>
+        <option value="PD">Proportional + Derivative (Kp + Kd)</option>
+      </select>
+      <div class="teacher-note">Locks or unlocks the Derivative (Kd) damping slider and updates the micro:bit code.</div>
+    </div>
+
+    <div class="teacher-card">
+      <label for="recoveryModeSelect">2. Line-Loss Recovery Behavior (0 - 0 - 0)</label>
+      <select id="recoveryModeSelect">
+        <option value="slow_stop">Follow a Slow-Down to a Stop</option>
+        <option value="search_spin">Search / Spin Toward Last Error</option>
+      </select>
+      <div class="teacher-note">Determines what the bot and micro:bit code do when all 3 sensors lose the dark line.</div>
+    </div>
+
+    <div class="teacher-card">
+      <label for="targetSpeedInput">3. Target Speed Benchmark</label>
+      <select id="targetSpeedInput">
+        <option value="2.2">2.2 (Introductory Calibration)</option>
+        <option value="2.8" selected>2.8 (Standard Grade 8/9 Target)</option>
+        <option value="3.4">3.4 (Advanced High-Speed Challenge)</option>
+      </select>
+      <div class="teacher-note">Minimum motor speed required to pass Rubric Checkpoint #3.</div>
+    </div>
+
+    <div class="teacher-card">
+      <label for="lockTrackSelect">4. Classroom Track Lock</label>
+      <select id="lockTrackSelect">
+        <option value="unlocked">Allow Student Track Choice</option>
+        <option value="oval">Lock to Track 1: Smooth Oval</option>
+        <option value="s_curve">Lock to Track 2: S-Bend Chicane</option>
+        <option value="hairpin">Lock to Track 3: Tight Hairpin</option>
+      </select>
+      <div class="teacher-note">Restricts the track dropdown so the whole class tests the same circuit.</div>
+    </div>
+  </div>
+</section>
+
+<main>
+  <div class="left-col">
+    <div class="card">
+      <canvas id="simCanvas" width="780" height="430"></canvas>
+      <div class="telemetry">
+        <div>Status: <strong id="statusText">Locked on Track</strong></div>
+        <div>Discrete Error: <strong id="errorText">0.00</strong></div>
+        <div>Current Speed: <strong id="liveSpeedText">2.4</strong></div>
+        <div>Clean Laps: <strong id="lapCountText">0</strong> (<span id="lapText">0%</span>)</div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="tabs">
+        <button class="tab-btn active" data-tab="codeTab">micro:bit Sensor Code (Python)</button>
+        <button class="tab-btn" data-tab="rubricTab">Assessment Rubric &amp; Evidence (<span id="rubricScore">0/4</span>)</button>
+      </div>
+
+      <!-- In-App micro:bit Code Viewer / Copy Panel -->
+      <div class="tab-pane active" id="codeTab">
+        <div class="code-header">
+          <div class="hint">
+            Live MakeCode Python code synced to your <strong>3-sensor discrete array</strong>, threshold, gain, and teacher recovery mode.
+          </div>
+          <button id="copyCodeBtn">Copy micro:bit Code</button>
+        </div>
+        <pre id="microbitCodeBox"></pre>
+      </div>
+
+      <!-- Rubric Checkpoints & Student Evidence -->
+      <div class="tab-pane" id="rubricTab">
+        <div class="rubric-list">
+          <div class="rubric-item" id="chk1">
+            <span class="badge" id="chk1Badge">Pending</span>
+            <div class="rubric-info">
+              <h4>1. Sensor Calibration &amp; Discrete Detection</h4>
+              <p>Calibrate IR threshold (25%–75%) and sensor spacing so the 3-sensor array reliably locks onto the track without false triggers.</p>
+            </div>
+          </div>
+
+          <div class="rubric-item" id="chk2">
+            <span class="badge" id="chk2Badge">Pending</span>
+            <div class="rubric-info">
+              <h4>2. Clean Full Lap (Zero Line Loss)</h4>
+              <p>Complete 1 full circuit (100% lap progress) without losing the line or triggering a recovery stop/spin.</p>
+            </div>
+          </div>
+
+          <div class="rubric-item" id="chk3">
+            <span class="badge" id="chk3Badge">Pending</span>
+            <div class="rubric-info">
+              <h4>3. Speed &amp; Stability Mastery</h4>
+              <p>Complete a clean lap at or above the teacher's target speed (<strong id="rubricTargetSpeed">2.8</strong>) while keeping average steering oscillation low.</p>
+            </div>
+          </div>
+
+          <div class="rubric-item" id="chk4">
+            <span class="badge" id="chk4Badge">Pending</span>
+            <div class="rubric-info">
+              <h4>4. Engineering Justification &amp; micro:bit Code Review</h4>
+              <p>Inspect the micro:bit code tab and explain below how sensor spacing and Kp/Kd affected your robot's cornering.</p>
+            </div>
+          </div>
+        </div>
+
+        <div class="evidence-box">
+          <label for="studentReflection" style="font-size:0.82rem; font-weight:700;">Student Evidence Note (Required for Checkpoint #4):</label>
+          <textarea id="studentReflection" placeholder="Explain one adjustment you made to Sensor Spacing, Threshold, or Kp/Kd and how it changed the robot's path..."></textarea>
+          <div style="display:flex; justify-content:space-between; align-items:center; gap:10px;">
+            <span class="hint" id="evidenceStatus">Write at least 25 characters and view the micro:bit code tab to complete Checkpoint #4.</span>
+            <button id="copyEvidenceBtn" class="secondary">Copy Evidence Report</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Right Control Panel -->
+  <aside class="card controls">
+    <div class="control-group">
+      <div class="label-row">
+        <span>3-Sensor Discrete Array</span>
+        <span class="val" id="sensorReadout">0 - 1 - 0</span>
+      </div>
+      <div class="sensor-leds">
+        <div class="led-box"><div class="led" id="ledL"></div>Left (-1)</div>
+        <div class="led-box"><div class="led" id="ledC"></div>Center (0)</div>
+        <div class="led-box"><div class="led" id="ledR"></div>Right (+1)</div>
+      </div>
+      <div class="hint">Discrete binary state: <code>1</code> = reflectance &ge; threshold, <code>0</code> = floor.</div>
+    </div>
+
+    <div class="control-group">
+      <div class="label-row">
+        <label for="spreadSlider">Sensor Spacing (Spread)</label>
+        <span class="val" id="spreadVal">18 px</span>
+      </div>
+      <input id="spreadSlider" type="range" min="8" max="36" value="18" />
+      <div class="hint">Distance between Left, Center, and Right IR sensors.</div>
+    </div>
+
+    <div class="control-group">
+      <div class="label-row">
+        <label for="forwardSlider">Sensor Forward Offset</label>
+        <span class="val" id="forwardVal">24 px</span>
+      </div>
+      <input id="forwardSlider" type="range" min="12" max="42" value="24" />
+      <div class="hint">Look-ahead distance from wheel axle to sensor bar.</div>
+    </div>
+
+    <div class="control-group">
+      <div class="label-row">
+        <label for="threshSlider">IR Threshold (Sensitivity)</label>
+        <span class="val" id="threshVal">50%</span>
+      </div>
+      <input id="threshSlider" type="range" min="15" max="85" value="50" />
+      <div class="hint">Cutoff % required to register a binary <code>1</code> on the dark tape.</div>
+    </div>
+
+    <div class="control-group">
+      <div class="label-row">
+        <label for="kpSlider">Proportional Gain (Kp)</label>
+        <span class="val" id="kpVal">0.055</span>
+      </div>
+      <input id="kpSlider" type="range" min="0.010" max="0.140" step="0.005" value="0.055" />
+      <div class="hint">Steering strength proportional to current sensor error.</div>
+    </div>
+
+    <div class="control-group" id="kdControlGroup" style="opacity:0.5;">
+      <div class="label-row">
+        <label for="kdSlider">Derivative Damping (Kd) <span id="kdLockTag" style="font-size:0.72rem;color:var(--teacher);">[Teacher Locked]</span></label>
+        <span class="val" id="kdVal">0.000</span>
+      </div>
+      <input id="kdSlider" type="range" min="0.000" max="0.120" step="0.005" value="0.000" disabled />
+      <div class="hint">Resists sudden changes in error to dampen high-speed zig-zagging.</div>
+    </div>
+
+    <div class="control-group">
+      <div class="label-row">
+        <label for="speedSlider">Base Motor Speed</label>
+        <span class="val" id="speedVal">2.4</span>
+      </div>
+      <input id="speedSlider" type="range" min="1.0" max="4.0" step="0.2" value="2.4" />
+      <div class="hint">Target cruising speed when locked on the line.</div>
+    </div>
+
+    <a class="ref-link" href="https://en.wikipedia.org/wiki/PID_controller" target="_blank" rel="noopener">
+      Hardware Reference: Proportional &amp; Derivative Control ↗
+    </a>
+  </aside>
+</main>
+
+<script>
+const canvas = document.getElementById('simCanvas');
+const ctx = canvas.getContext('2d');
+
+const ui = {
+  spread: document.getElementById('spreadSlider'),
+  forward: document.getElementById('forwardSlider'),
+  thresh: document.getElementById('threshSlider'),
+  kp: document.getElementById('kpSlider'),
+  kd: document.getElementById('kdSlider'),
+  speed: document.getElementById('speedSlider'),
+  track: document.getElementById('trackSelect'),
+  toggleRun: document.getElementById('toggleRun'),
+  resetBtn: document.getElementById('resetBtn'),
+  themeBtn: document.getElementById('themeBtn'),
+  teacherToggleBtn: document.getElementById('teacherToggleBtn'),
+  closeTeacherBtn: document.getElementById('closeTeacherBtn'),
+  teacherDrawer: document.getElementById('teacherDrawer'),
+  controlMode: document.getElementById('controlModeSelect'),
+  recoveryMode: document.getElementById('recoveryModeSelect'),
+  targetSpeed: document.getElementById('targetSpeedInput'),
+  lockTrack: document.getElementById('lockTrackSelect'),
+  codeBox: document.getElementById('microbitCodeBox'),
+  copyCodeBtn: document.getElementById('copyCodeBtn'),
+  reflection: document.getElementById('studentReflection'),
+  copyEvidenceBtn: document.getElementById('copyEvidenceBtn'),
+};
+
+let running = true;
+let trackPoints = [];
+let bot = {
+  x: 380,
+  y: 110,
+  angle: 0,
+  currentSpeed: 2.4,
+  trail: [],
+};
+
+// Control & Assessment State
+let lastError = 0;
+let lastKnownDir = 1; // -1 left, +1 right
+let offTrackFrames = 0;
+let lapAngleAccum = 0;
+let prevCenterAngle = 0;
+let cleanLaps = 0;
+let lapHadLineLoss = false;
+let lapErrorSum = 0;
+let lapFrames = 0;
+let viewedCodeTab = true;
+
+const rubric = {
+  chk1: false,
+  chk2: false,
+  chk3: false,
+  chk4: false,
+};
+
+function buildTrack(type) {
+  trackPoints = [];
+  const cx = canvas.width / 2;
+  const cy = canvas.height / 2;
+  const steps = 360;
+
+  for (let i = 0; i <= steps; i++) {
+    const t = (i / steps) * Math.PI * 2;
+    let x, y;
+    if (type === 'oval') {
+      x = cx + Math.cos(t) * 265;
+      y = cy + Math.sin(t) * 135;
+    } else if (type === 's_curve') {
+      x = cx + Math.cos(t) * 270;
+      y = cy + Math.sin(t) * 130 + Math.sin(t * 3) * 32;
+    } else {
+      x = cx + Math.cos(t) * 275;
+      y = cy + Math.sin(t) * 145 * (0.65 + 0.45 * Math.cos(t * 2));
+    }
+    trackPoints.push({ x, y });
+  }
+}
+
+function resetBot() {
+  buildTrack(ui.track.value);
+  const p0 = trackPoints[0];
+  const p1 = trackPoints[2];
+  bot.x = p0.x;
+  bot.y = p0.y;
+  bot.angle = Math.atan2(p1.y - p0.y, p1.x - p0.x);
+  bot.currentSpeed = Number(ui.speed.value);
+  bot.trail = [];
+  offTrackFrames = 0;
+  lastError = 0;
+  lapAngleAccum = 0;
+  prevCenterAngle = Math.atan2(bot.y - canvas.height / 2, bot.x - canvas.width / 2);
+  lapHadLineLoss = false;
+  lapErrorSum = 0;
+  lapFrames = 0;
+}
+
+function distToTrack(px, py) {
+  let minDist = Infinity;
+  for (let i = 0; i < trackPoints.length - 1; i++) {
+    const a = trackPoints[i];
+    const b = trackPoints[i + 1];
+    const dx = b.x - a.x;
+    const dy = b.y - a.y;
+    const lenSq = dx * dx + dy * dy;
+    let t = ((px - a.x) * dx + (py - a.y) * dy) / lenSq;
+    t = Math.max(0, Math.min(1, t));
+    const projX = a.x + t * dx;
+    const projY = a.y + t * dy;
+    const d = Math.hypot(px - projX, py - projY);
+    if (d < minDist) minDist = d;
+  }
+  return minDist;
+}
+
+// Simulate discrete sensor reflectance (0-100%)
+function readReflectance(sx, sy) {
+  const d = distToTrack(sx, sy);
+  const lineHalfWidth = 9;
+  if (d > lineHalfWidth + 6) return 8;
+  const intensity = Math.max(0, 1 - d / (lineHalfWidth + 6));
+  return Math.round(10 + intensity * 90);
+}
+
+function renderMicrobitCode() {
+  const thresh1023 = Math.round((Number(ui.thresh.value) / 100) * 1023);
+  const kp = Number(ui.kp.value).toFixed(3);
+  const kd = Number(ui.kd.value).toFixed(3);
+  const isPD = ui.controlMode.value === 'PD';
+  const isSearchSpin = ui.recoveryMode.value === 'search_spin';
+  const basePwm = Math.round((Number(ui.speed.value) / 4.0) * 700);
+
+  const kdDecl = isPD ? `KD = ${kd}      # Derivative damping enabled by teacher\n` : `# Derivative (Kd) disabled by teacher (P-Only Mode)\n`;
+  const prevErrInit = isPD ? `prev_error = 0.0\n` : ``;
+  const derivCalc = isPD
+    ? `        derivative = error - prev_error\n        prev_error = error\n        turn = (error * KP) + (derivative * KD)`
+    : `        turn = error * KP`;
+
+  const recoveryBlock = isSearchSpin
+    ? `    else:
+        # Teacher Mode: SEARCH / SPIN toward last known line direction
+        spin_speed = int(current_speed * 0.65)
+        if last_dir < 0:
+            pin8.write_analog(0)
+            pin12.write_analog(spin_speed)
+        else:
+            pin8.write_analog(spin_speed)
+            pin12.write_analog(0)`
+    : `    else:
+        # Teacher Mode: FOLLOW A SLOW-DOWN TO A STOP
+        current_speed = max(0, current_speed - 35)
+        pin8.write_analog(current_speed)
+        pin12.write_analog(current_speed)`;
+
+  const code = `from microbit import *
+
+# Module 04: LineTracer — 3-Sensor Discrete Array
+THRESHOLD = ${thresh1023}   # ${ui.thresh.value}% reflectance cutoff (0-1023)
+KP = ${kp}          # Proportional steering gain
+${kdDecl}BASE_SPEED = ${basePwm}    # Target motor PWM (0-1023)
+
+current_speed = BASE_SPEED
+last_dir = 1
+${prevErrInit}
+def read_discrete_sensors():
+    # Binary 1 = dark tape detected, 0 = floor
+    left   = 1 if pin0.read_analog() >= THRESHOLD else 0
+    center = 1 if pin1.read_analog() >= THRESHOLD else 0
+    right  = 1 if pin2.read_analog() >= THRESHOLD else 0
+    return left, center, right
+
+while True:
+    l, c, r = read_discrete_sensors()
+    active = l + c + r
+
+    if active > 0:
+        # Discrete weighted error: -1.0 (Left) to +1.0 (Right)
+        error = ((-1 * l) + (0 * c) + (1 * r)) / active
+        if error != 0:
+            last_dir = -1 if error < 0 else 1
+
+        current_speed = BASE_SPEED
+${derivCalc}
+        correction = int(turn * current_speed * 4)
+
+        left_motor  = max(0, min(1023, current_speed + correction))
+        right_motor = max(0, min(1023, current_speed - correction))
+        pin8.write_analog(left_motor)
+        pin12.write_analog(right_motor)
+${recoveryBlock}
+
+    sleep(20)`;
+
+  ui.codeBox.textContent = code;
+}
+
+function updateRubricUI() {
+  const thresh = Number(ui.thresh.value);
+  if (thresh >= 25 && thresh <= 75 && offTrackFrames === 0 && lapFrames > 45) {
+    rubric.chk1 = true;
+  }
+
+  const textOk = ui.reflection.value.trim().length >= 25;
+  if (textOk && viewedCodeTab) {
+    rubric.chk4 = true;
+  }
+
+  let passed = 0;
+  ['chk1', 'chk2', 'chk3', 'chk4'].forEach((key) => {
+    const el = document.getElementById(key);
+    const badge = document.getElementById(key + 'Badge');
+    if (rubric[key]) {
+      passed++;
+      el.classList.add('done');
+      badge.textContent = 'Completed';
+    } else {
+      el.classList.remove('done');
+      badge.textContent = 'Pending';
+    }
+  });
+
+  document.getElementById('rubricScore').textContent = `${passed}/4`;
+  document.getElementById('rubricTargetSpeed').textContent = Number(ui.targetSpeed.value).toFixed(1);
+}
+
+function applyTeacherSettings() {
+  const isPD = ui.controlMode.value === 'PD';
+  ui.kd.disabled = !isPD;
+  document.getElementById('kdControlGroup').style.opacity = isPD ? '1' : '0.5';
+  document.getElementById('kdLockTag').style.display = isPD ? 'none' : 'inline';
+  if (!isPD) {
+    ui.kd.value = 0;
+  } else if (Number(ui.kd.value) === 0) {
+    ui.kd.value = 0.035;
+  }
+
+  const lockVal = ui.lockTrack.value;
+  if (lockVal !== 'unlocked') {
+    if (ui.track.value !== lockVal) {
+      ui.track.value = lockVal;
+      resetBot();
+    }
+    ui.track.disabled = true;
+  } else {
+    ui.track.disabled = false;
+  }
+
+  const modeLabel = isPD ? 'PD-Control' : 'P-Control';
+  const recLabel = ui.recoveryMode.value === 'search_spin' ? 'Search / Spin' : 'Slow-Down Stop';
+  document.getElementById('activeRulesBadge').textContent = `${modeLabel} | ${recLabel}`;
+
+  renderMicrobitCode();
+  updateRubricUI();
+}
+
+function update() {
+  if (!running) return;
+
+  const spread = Number(ui.spread.value);
+  const forward = Number(ui.forward.value);
+  const thresh = Number(ui.thresh.value);
+  const kp = Number(ui.kp.value);
+  const kd = ui.controlMode.value === 'PD' ? Number(ui.kd.value) : 0;
+  const targetCruiseSpeed = Number(ui.speed.value);
+  const recoveryMode = ui.recoveryMode.value;
+
+  document.getElementById('spreadVal').textContent = `${spread} px`;
+  document.getElementById('forwardVal').textContent = `${forward} px`;
+  document.getElementById('threshVal').textContent = `${thresh}%`;
+  document.getElementById('kpVal').textContent = kp.toFixed(3);
+  document.getElementById('kdVal').textContent = kd.toFixed(3);
+  document.getElementById('speedVal').textContent = targetCruiseSpeed.toFixed(1);
+
+  const barX = bot.x + Math.cos(bot.angle) * forward;
+  const barY = bot.y + Math.sin(bot.angle) * forward;
+  const perpX = -Math.sin(bot.angle);
+  const perpY = Math.cos(bot.angle);
+
+  const sensors = [
+    { x: barX - perpX * spread, y: barY - perpY * spread, weight: -1 },
+    { x: barX, y: barY, weight: 0 },
+    { x: barX + perpX * spread, y: barY + perpY * spread, weight: 1 },
+  ];
+
+  let weightedSum = 0;
+  let activeCount = 0;
+  const bits = [];
+
+  sensors.forEach((s, idx) => {
+    const hit = readReflectance(s.x, s.y) >= thresh ? 1 : 0;
+    bits.push(hit);
+    document.getElementById(['ledL', 'ledC', 'ledR'][idx]).classList.toggle('active', hit === 1);
+    if (hit === 1) {
+      weightedSum += s.weight;
+      activeCount++;
+    }
+  });
+
+  document.getElementById('sensorReadout').textContent = bits.join(' - ');
+
+  let error = 0;
+  const statusEl = document.getElementById('statusText');
+
+  if (activeCount > 0) {
+    // Line detected
+    error = weightedSum / activeCount;
+    if (error !== 0) lastKnownDir = error < 0 ? -1 : 1;
+
+    const derivative = error - lastError;
+    lastError = error;
+    offTrackFrames = 0;
+
+    bot.currentSpeed = targetCruiseSpeed;
+    const steer = (error * kp + derivative * kd) * bot.currentSpeed * 1.85;
+    bot.angle += steer;
+    bot.x += Math.cos(bot.angle) * bot.currentSpeed;
+    bot.y += Math.sin(bot.angle) * bot.currentSpeed;
+
+    if (Math.abs(error) > 0.4) {
+      statusEl.textContent = 'Correcting Turn...';
+      statusEl.style.color = 'var(--warn)';
+    } else {
+      statusEl.textContent = 'Locked on Track';
+      statusEl.style.color = 'var(--good)';
+    }
+  } else {
+    // 0 - 0 - 0 Line Lost -> Execute Teacher Recovery Setting
+    offTrackFrames++;
+    if (offTrackFrames > 12) lapHadLineLoss = true;
+
+    if (recoveryMode === 'slow_stop') {
+      bot.currentSpeed = Math.max(0, bot.currentSpeed - 0.06);
+      bot.x += Math.cos(bot.angle) * bot.currentSpeed;
+      bot.y += Math.sin(bot.angle) * bot.currentSpeed;
+      if (bot.currentSpeed <= 0.02) {
+        statusEl.textContent = 'Line Lost: Stopped';
+        statusEl.style.color = 'var(--bad)';
+      } else {
+        statusEl.textContent = 'Line Lost: Slowing Down...';
+        statusEl.style.color = 'var(--warn)';
+      }
+    } else {
+      // Search / Spin toward last known error direction
+      bot.currentSpeed = targetCruiseSpeed * 0.45;
+      bot.angle += lastKnownDir * 0.075;
+      bot.x += Math.cos(bot.angle) * (bot.currentSpeed * 0.35);
+      bot.y += Math.sin(bot.angle) * (bot.currentSpeed * 0.35);
+      statusEl.textContent = `Line Lost: Searching (${lastKnownDir < 0 ? 'Left' : 'Right'})`;
+      statusEl.style.color = 'var(--warn)';
+    }
+  }
+
+  // Arena boundary guard
+  if (bot.x < 14 || bot.x > canvas.width - 14 || bot.y < 14 || bot.y > canvas.height - 14) {
+    bot.x = Math.max(14, Math.min(canvas.width - 14, bot.x));
+    bot.y = Math.max(14, Math.min(canvas.height - 14, bot.y));
+    bot.currentSpeed = 0;
+    lapHadLineLoss = true;
+    statusEl.textContent = 'Arena Wall Hit — Reset Bot';
+    statusEl.style.color = 'var(--bad)';
+  }
+
+  bot.trail.push({ x: bot.x, y: bot.y });
+  if (bot.trail.length > 140) bot.trail.shift();
+
+  // Track Lap Progress around center
+  const curCenterAngle = Math.atan2(bot.y - canvas.height / 2, bot.x - canvas.width / 2);
+  let deltaAngle = curCenterAngle - prevCenterAngle;
+  if (deltaAngle > Math.PI) deltaAngle -= Math.PI * 2;
+  if (deltaAngle < -Math.PI) deltaAngle += Math.PI * 2;
+  prevCenterAngle = curCenterAngle;
+
+  if (bot.currentSpeed > 0.1) {
+    lapAngleAccum += deltaAngle;
+    lapFrames++;
+    lapErrorSum += Math.abs(error);
+  }
+
+  const pct = Math.min(100, Math.max(0, Math.round((Math.abs(lapAngleAccum) / (Math.PI * 2)) * 100)));
+  document.getElementById('lapText').textContent = `${pct}%`;
+
+  if (Math.abs(lapAngleAccum) >= Math.PI * 2) {
+    if (!lapHadLineLoss) {
+      cleanLaps++;
+      document.getElementById('lapCountText').textContent = cleanLaps;
+      rubric.chk2 = true;
+
+      const avgError = lapFrames > 0 ? lapErrorSum / lapFrames : 1;
+      const reqSpeed = Number(ui.targetSpeed.value);
+      if (targetCruiseSpeed >= reqSpeed && avgError < 0.42) {
+        rubric.chk3 = true;
+      }
+    }
+    lapAngleAccum = 0;
+    lapHadLineLoss = false;
+    lapErrorSum = 0;
+    lapFrames = 0;
+  }
+
+  document.getElementById('errorText').textContent = error.toFixed(2);
+  document.getElementById('liveSpeedText').textContent = bot.currentSpeed.toFixed(2);
+  updateRubricUI();
+}
+
+function draw() {
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+  // Grid
+  ctx.strokeStyle = 'rgba(148, 163, 184, 0.25)';
+  ctx.lineWidth = 1;
+  for (let x = 0; x < canvas.width; x += 40) {
+    ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, canvas.height); ctx.stroke();
+  }
+  for (let y = 0; y < canvas.height; y += 40) {
+    ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(canvas.width, y); ctx.stroke();
+  }
+
+  // Dark Tape Track
+  ctx.strokeStyle = getComputedStyle(document.body).getPropertyValue('--line-color').trim();
+  ctx.lineWidth = 16;
+  ctx.lineJoin = 'round';
+  ctx.beginPath();
+  trackPoints.forEach((p, i) => (i === 0 ? ctx.moveTo(p.x, p.y) : ctx.lineTo(p.x, p.y)));
+  ctx.closePath();
+  ctx.stroke();
+
+  // Center guide
+  ctx.strokeStyle = 'rgba(56, 189, 248, 0.35)';
+  ctx.lineWidth = 1.5;
+  ctx.setLineDash([6, 6]);
+  ctx.stroke();
+  ctx.setLineDash([]);
+
+  // Start/Finish marker
+  if (trackPoints.length > 0) {
+    const s = trackPoints[0];
+    ctx.fillStyle = '#22c55e';
+    ctx.fillRect(s.x - 3, s.y - 14, 6, 28);
+  }
+
+  // Path Trail
+  if (bot.trail.length > 1) {
+    ctx.strokeStyle = 'rgba(245, 158, 11, 0.7)';
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    bot.trail.forEach((p, i) => (i === 0 ? ctx.moveTo(p.x, p.y) : ctx.lineTo(p.x, p.y)));
+    ctx.stroke();
+  }
+
+  const spread = Number(ui.spread.value);
+  const forward = Number(ui.forward.value);
+  const thresh = Number(ui.thresh.value);
+
+  ctx.save();
+  ctx.translate(bot.x, bot.y);
+  ctx.rotate(bot.angle);
+
+  // Sensor boom
+  ctx.strokeStyle = '#64748b';
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.moveTo(0, 0);
+  ctx.lineTo(forward, 0);
+  ctx.moveTo(forward, -spread);
+  ctx.lineTo(forward, spread);
+  ctx.stroke();
+
+  // Chassis
+  ctx.fillStyle = '#0284c7';
+  ctx.strokeStyle = '#0f172a';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.roundRect(-16, -13, 30, 26, 5);
+  ctx.fill();
+  ctx.stroke();
+
+  // Wheels
+  ctx.fillStyle = '#1e293b';
+  ctx.fillRect(-10, -17, 14, 4);
+  ctx.fillRect(-10, 13, 14, 4);
+
+  ctx.restore();
+
+  // 3 Discrete IR Emitters
+  const barX = bot.x + Math.cos(bot.angle) * forward;
+  const barY = bot.y + Math.sin(bot.angle) * forward;
+  const perpX = -Math.sin(bot.angle);
+  const perpY = Math.cos(bot.angle);
+
+  [-1, 0, 1].forEach((w) => {
+    const sx = barX + perpX * spread * w;
+    const sy = barY + perpY * spread * w;
+    const active = readReflectance(sx, sy) >= thresh;
+    ctx.beginPath();
+    ctx.arc(sx, sy, 5, 0, Math.PI * 2);
+    ctx.fillStyle = active ? '#ef4444' : '#38bdf8';
+    ctx.fill();
+    ctx.strokeStyle = '#0f172a';
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+  });
+}
+
+function loop() {
+  update();
+  draw();
+  requestAnimationFrame(loop);
+}
+
+// Event Listeners
+ui.toggleRun.addEventListener('click', () => {
+  running = !running;
+  ui.toggleRun.textContent = running ? 'Pause' : 'Resume';
+});
+ui.resetBtn.addEventListener('click', resetBot);
+ui.track.addEventListener('change', resetBot);
+ui.themeBtn.addEventListener('click', () => document.body.classList.toggle('light'));
+
+ui.teacherToggleBtn.addEventListener('click', () => ui.teacherDrawer.classList.toggle('open'));
+ui.closeTeacherBtn.addEventListener('click', () => ui.teacherDrawer.classList.remove('open'));
+
+[ui.controlMode, ui.recoveryMode, ui.targetSpeed, ui.lockTrack].forEach((el) =>
+  el.addEventListener('change', applyTeacherSettings)
+);
+
+[ui.spread, ui.forward, ui.thresh, ui.kp, ui.kd, ui.speed].forEach((el) =>
+  el.addEventListener('input', renderMicrobitCode)
+);
+
+ui.reflection.addEventListener('input', updateRubricUI);
+
+// Tabs
+document.querySelectorAll('.tab-btn').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.tab-btn').forEach((b) => b.classList.remove('active'));
+    document.querySelectorAll('.tab-pane').forEach((p) => p.classList.remove('active'));
+    btn.classList.add('active');
+    document.getElementById(btn.dataset.tab).classList.add('active');
+    if (btn.dataset.tab === 'codeTab') {
+      viewedCodeTab = true;
+      updateRubricUI();
+    }
+  });
+});
+
+// Copy micro:bit Code
+ui.copyCodeBtn.addEventListener('click', async () => {
+  await navigator.clipboard.writeText(ui.codeBox.textContent);
+  const orig = ui.copyCodeBtn.textContent;
+  ui.copyCodeBtn.textContent = 'Copied!';
+  setTimeout(() => (ui.copyCodeBtn.textContent = orig), 1600);
+});
+
+// Copy Student Evidence Report
+ui.copyEvidenceBtn.addEventListener('click', async () => {
+  const statusList = [
+    `1. Sensor Calibration: ${rubric.chk1 ? 'PASS' : 'PENDING'}`,
+    `2. Clean Full Lap: ${rubric.chk2 ? 'PASS' : 'PENDING'} (Clean Laps: ${cleanLaps})`,
+    `3. Speed & Stability Target (${ui.targetSpeed.value}): ${rubric.chk3 ? 'PASS' : 'PENDING'}`,
+    `4. Engineering Reflection & Code Review: ${rubric.chk4 ? 'PASS' : 'PENDING'}`,
+  ].join('\n');
+
+  const report = [
+    `=== Module 04: LineTracer Evidence Report ===`,
+    `Track: ${ui.track.options[ui.track.selectedIndex].text}`,
+    `Classroom Mode: ${ui.controlMode.value} | Recovery: ${ui.recoveryMode.value}`,
+    `Settings -> Spread: ${ui.spread.value}px | Offset: ${ui.forward.value}px | Threshold: ${ui.thresh.value}% | Kp: ${ui.kp.value} | Kd: ${ui.kd.value} | Speed: ${ui.speed.value}`,
+    `\nRubric Checkpoints:\n${statusList}`,
+    `\nStudent Reflection:\n${ui.reflection.value.trim() || '(No reflection entered)'}`,
+  ].join('\n');
+
+  await navigator.clipboard.writeText(report);
+  const orig = ui.copyEvidenceBtn.textContent;
+  ui.copyEvidenceBtn.textContent = 'Evidence Copied!';
+  setTimeout(() => (ui.copyEvidenceBtn.textContent = orig), 1800);
+});
+
+applyTeacherSettings();
+resetBot();
+loop();
+</script>
+</body>
+</html>
